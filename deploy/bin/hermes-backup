@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# hermes-backup — снимок конфигурации, памяти и артефактов в git.
+# Запускается от пользователя Hermes (systemd user timer или вручную).
+set -Eeuo pipefail
+
+HOME_DIR="${HOME:?}"
+REPO="${HERMES_BACKUP_REPO:-/srv/git/hermes-backup.git}"
+WT="${HERMES_BACKUP_WORKTREE:-$HOME_DIR/hermes-backup}"
+STAMP="$(date '+%Y-%m-%d %H:%M:%S %Z')"
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
+
+[[ -d "$REPO" ]] || { echo "нет bare-репозитория $REPO" >&2; exit 1; }
+
+if [[ ! -d "$WT/.git" ]]; then
+    log "клонирую $REPO → $WT"
+    git clone "$REPO" "$WT" >/dev/null
+fi
+
+mkdir -p "$WT/hermes" "$WT/artifacts" "$WT/memory"
+
+# Конфигурация и данные Hermes. Секреты и тяжёлые/приватные данные исключены.
+rsync -a --delete \
+    --exclude 'sessions/' \
+    --exclude 'state.db*' \
+    --exclude 'logs/' \
+    --exclude 'cache/' \
+    --exclude 'audio_cache/' \
+    --exclude 'image_cache/' \
+    --exclude 'browser-profile/' \
+    --exclude 'hermes-agent/' \
+    --exclude 'installs/' \
+    --exclude 'tools/' \
+    --exclude 'sandboxes/' \
+    --exclude 'runtime/' \
+    --exclude 'locks/' \
+    --exclude 'auth.json' \
+    --exclude '.env' \
+    --exclude 'gateway.sock' \
+    --exclude 'gateway.pid' \
+    --exclude '*.lock' \
+    --exclude 'processes.json*' \
+    --exclude 'telegram_update_receipts_*' \
+    "$HOME_DIR/.hermes/" "$WT/hermes/"
+
+# Имена ключей из .env — без значений, чтобы понимать, что нужно восстановить.
+if [[ -f "$HOME_DIR/.hermes/.env" ]]; then
+    grep -oE '^[A-Z0-9_]+=' "$HOME_DIR/.hermes/.env" | tr -d '=' | sort > "$WT/hermes/.env.keys" || true
+fi
+
+# Память и артефакты проекта.
+if [[ -d "$HOME_DIR/memory" ]]; then
+    rsync -a --delete "$HOME_DIR/memory/" "$WT/memory/"
+fi
+if [[ -d "$HOME_DIR/artifacts" ]]; then
+    rsync -a --delete "$HOME_DIR/artifacts/" "$WT/artifacts/"
+fi
+
+# Манифест окружения.
+{
+    echo "backup_at: $STAMP"
+    echo "host: $(hostname)"
+    echo "hermes: $("$HOME_DIR/.local/bin/hermes" --version 2>/dev/null | head -n1 || echo unknown)"
+    echo "model: $(grep -E '^  default:' "$HOME_DIR/.hermes/config.yaml" 2>/dev/null | head -n1 | sed 's/^ *//' || true)"
+    echo "swap: $(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr '\n' ' ' || true)"
+} > "$WT/MANIFEST.txt"
+
+cd "$WT"
+
+if [[ -z "$(git status --porcelain)" ]]; then
+    log "изменений нет — коммит не нужен"
+    exit 0
+fi
+
+git add -A
+if ! git config user.email >/dev/null 2>&1; then
+    git config user.email "hermes@$(hostname)"
+    git config user.name "Hermes Backup"
+fi
+git commit -q -m "backup: $STAMP"
+if git remote get-url origin >/dev/null 2>&1; then
+    git push -q origin HEAD 2>/dev/null || log "push не удался (проверь права на $REPO)"
+fi
+log "готово: $(git log -1 --pretty='%h %s')"

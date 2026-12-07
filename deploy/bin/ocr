@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# ocr — извлечь текст из картинки или PDF (русский + английский).
+# Использование: ocr файл.png | ocr документ.pdf | ocr --lang rus+eng файл
+set -Eeuo pipefail
+
+usage() {
+    cat <<'EOF'
+ocr [--lang rus+eng] [--dpi 300] ФАЙЛ [ФАЙЛ...]
+
+PDF с текстовым слоем печатается как есть (быстро, без OCR).
+Сканы и картинки распознаются tesseract.
+Переменные: OCR_LANG (по умолчанию rus+eng), OCR_DPI (300).
+EOF
+}
+
+LANG_SET="${OCR_LANG:-rus+eng}"
+DPI="${OCR_DPI:-300}"
+FILES=()
+while (($#)); do
+    case "$1" in
+        --lang) LANG_SET="${2:?}"; shift ;;
+        --dpi)  DPI="${2:?}"; shift ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; FILES+=("$@"); break ;;
+        -*) echo "неизвестный флаг: $1" >&2; exit 2 ;;
+        *) FILES+=("$1") ;;
+    esac
+    shift
+done
+
+((${#FILES[@]})) || { usage; exit 2; }
+
+for f in "${FILES[@]}"; do
+    [[ -f "$f" ]] || { echo "нет файла: $f" >&2; continue; }
+    case "${f,,}" in
+        *.pdf)
+            if [[ -n "$(pdftotext -layout "$f" - 2>/dev/null | tr -d '[:space:]')" ]]; then
+                pdftotext -layout "$f" -
+            else
+                tmp="$(mktemp -d)"
+                pdftoppm -r "$DPI" -png "$f" "$tmp/page"
+                for img in "$tmp"/page-*.png; do
+                    echo "--- ${img##*/} ---"
+                    tesseract "$img" stdout -l "$LANG_SET" 2>/dev/null
+                done
+                rm -rf "$tmp"
+            fi
+            ;;
+        *.png|*.jpg|*.jpeg|*.tif|*.tiff|*.bmp|*.webp|*.gif)
+            tesseract "$f" stdout -l "$LANG_SET" 2>/dev/null
+            ;;
+        *)
+            echo "неизвестный формат: $f" >&2
+            ;;
+    esac
+done

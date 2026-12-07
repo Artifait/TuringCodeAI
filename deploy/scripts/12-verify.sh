@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Шаг 12: проверка того, что реально настроено.
+set -Eeuo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/common.sh
+source "$ROOT/lib/common.sh"
+
+step_begin "проверка"
+
+FAIL=0
+declare -a ROWS=()
+
+ok()   { ROWS+=("ok|$1|$2"); }
+bad()  { ROWS+=("FAIL|$1|$2"); FAIL=$((FAIL+1)); }
+skip() { ROWS+=("--|$1|$2"); }
+
+# --- Система ---------------------------------------------------------------
+ok "ОС" "$(. /etc/os-release; echo "$PRETTY_NAME")"
+ok "CPU/RAM" "$(nproc) vCPU / $(free -h | awk '/^Mem:/{print $2}') RAM"
+ok "Диск /" "$(df -h / | awk 'NR==2{print $3" из "$2" ("$5")"}')"
+
+SWAP_LINE="$(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr -s ' ' | paste -sd', ' -)"
+if [[ -n "$SWAP_LINE" ]]; then ok "Swap" "$SWAP_LINE"; else bad "Swap" "не активен"; fi
+
+# --- Hermes ----------------------------------------------------------------
+if hermes_installed; then
+    ok "Hermes" "$("$HERMES_BIN" --version 2>/dev/null | head -n1)"
+else
+    bad "Hermes" "нет $HERMES_BIN"
+fi
+
+if hermes_installed; then
+    PROVIDER="$(hermes_run config get model.provider 2>/dev/null | tail -n1)"
+    MODEL="$(hermes_run config get model.default 2>/dev/null | tail -n1)"
+    BASE_URL="$(hermes_run config get model.base_url 2>/dev/null | tail -n1)"
+    ok "Модель" "$PROVIDER / $MODEL"
+    ok "Endpoint" "${BASE_URL:-—}"
+fi
+
+GW="$(sudo -u "$HERMES_USER" -H env HOME="$HERMES_USER_HOME" HERMES_HOME="$HERMES_HOME" \
+      PATH="$HERMES_USER_HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" \
+      "$HERMES_BIN" gateway status 2>/dev/null | head -n3 | tr '\n' ' ' || true)"
+if grep -qiE 'running|active|up' <<<"$GW"; then ok "Gateway" "$GW"; else skip "Gateway" "${GW:-не запущен}"; fi
+
+# --- Секреты в .env (только наличие имён) ----------------------------------
+ENVFILE="$HERMES_HOME/.env"
+has_key() { [[ -f "$ENVFILE" ]] && grep -qE "^$1=" "$ENVFILE"; }
+for pair in "TELEGRAM_BOT_TOKEN:Telegram" "EMAIL_ADDRESS:Почта" "ROUTERAI_API_KEY:RouterAI"; do
+    key="${pair%%:*}"; name="${pair##*:}"
+    if has_key "$key"; then ok "$name" "настроен"; else skip "$name" "не настроен"; fi
+done
+if [[ -f "$HERMES_USER_HOME/.config/vdirsyncer/config" ]]; then ok "Календарь" "vdirsyncer настроен"; else skip "Календарь" "не настроен"; fi
+
+# --- Голос -----------------------------------------------------------------
+if command -v ffmpeg >/dev/null 2>&1; then ok "ffmpeg" "$(ffmpeg -version 2>/dev/null | head -n1 | awk '{print $3}')"; else bad "ffmpeg" "нет"; fi
+if hermes_installed; then
+    STT="$(hermes_run config get stt.enabled 2>/dev/null | tail -n1)"
+    TTSV="$(hermes_run config get tts.edge.voice 2>/dev/null | tail -n1)"
+    [[ "$STT" == "true" ]] && ok "STT" "local/$(hermes_run config get stt.local.model 2>/dev/null | tail -n1), ru" || skip "STT" "выключен"
+    ok "TTS" "edge / ${TTSV:-—}"
+fi
+
+# --- OCR -------------------------------------------------------------------
+if command -v tesseract >/dev/null 2>&1; then
+    if tesseract --list-langs 2>/dev/null | grep -qx rus; then ok "OCR" "tesseract + rus"; else bad "OCR" "нет языка rus"; fi
+else
+    bad "OCR" "tesseract не установлен"
+fi
+[[ -x /usr/local/bin/ocr ]] && ok "Утилита ocr" "/usr/local/bin/ocr" || skip "Утилита ocr" "нет"
+
+# --- Hindsight -------------------------------------------------------------
+if command -v docker >/dev/null 2>&1 && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx hindsight; then
+    HSTATE="$(docker inspect -f '{{.State.Status}}' hindsight 2>/dev/null || echo unknown)"
+    if [[ "$HSTATE" == "running" ]]; then
+        ok "Hindsight" "running, 127.0.0.1:${HINDSIGHT_PORT:-8888}"
+    else
+        bad "Hindsight" "контейнер $HSTATE"
+    fi
+else
+    skip "Hindsight" "не установлен (см. шаг hindsight)"
+fi
+
+# --- Бэкап -----------------------------------------------------------------
+if [[ -d "$BACKUP_REPO" ]]; then
+    LAST="$(sudo -u "$HERMES_USER" -H git -C "$BACKUP_WORKTREE" log -1 --pretty='%h %ad %s' --date=short 2>/dev/null || true)"
+    ok "Git-бэкап" "${LAST:-репозиторий есть, коммитов нет}"
+else
+    bad "Git-бэкап" "нет $BACKUP_REPO"
+fi
+TIMER="$(sudo -u "$HERMES_USER" -H systemctl --user is-enabled hermes-backup.timer 2>/dev/null || true)"
+[[ "$TIMER" == "enabled" ]] && ok "Таймер бэкапа" "enabled" || skip "Таймер бэкапа" "${TIMER:-нет}"
+
+# --- Память ----------------------------------------------------------------
+[[ -f "$HERMES_USER_HOME/memory/INDEX.md" ]] && ok "Память" "~/memory (каркас)" || skip "Память" "каркас не создан"
+
+# --- Вывод -----------------------------------------------------------------
+echo
+printf '%-8s %-22s %s\n' "СТАТУС" "ПРОВЕРКА" "ЗНАЧЕНИЕ"
+printf '%s\n' "--------------------------------------------------------------------"
+for row in "${ROWS[@]}"; do
+    IFS='|' read -r st name val <<<"$row"
+    case "$st" in
+        ok)   printf '%-8s %-22s %s\n' "  ok" "$name" "$val" ;;
+        FAIL) printf '%-8s %-22s %s\n' " FAIL" "$name" "$val" ;;
+        *)    printf '%-8s %-22s %s\n' "  --" "$name" "$val" ;;
+    esac
+done
+echo
+if ((FAIL > 0)); then
+    warn "провалено проверок: $FAIL"
+    exit 1
+fi
+info "все обязательные проверки прошли"

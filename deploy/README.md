@@ -97,8 +97,10 @@ endpoint), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USERS`.
   контейнер: `127.0.0.1:8888` (API) и `:9999` (UI), встроенный Postgres,
   `mem_limit`, `restart: unless-stopped`, `stop_grace_period: 75s`, стабильный
   `HINDSIGHT_API_WORKER_ID`. При нехватке памяти **ничего не ставит**, печатает
-  расчёт и варианты, завершается с кодом 0. Затем `hermes plugins install
-  hindsight`, `memory.provider=hindsight`, `HINDSIGHT_API_URL` в `.env`.
+  расчёт и варианты, завершается с кодом 0. Требует ≥ 9 ГБ свободного диска
+  (образ 6.8 ГБ) и до 10 минут на первый старт — скачиваются модели эмбеддингов
+  и реранкера. Затем `hermes plugins install hindsight --yes-deps`,
+  `memory.provider=hindsight`, `HINDSIGHT_API_URL` в `.env`.
 
 ## Запасной мессенджер
 

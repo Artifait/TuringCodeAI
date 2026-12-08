@@ -24,7 +24,7 @@ if [[ -n "$SWAP_LINE" ]]; then ok "Swap" "$SWAP_LINE"; else bad "Swap" "не а�
 
 # --- Hermes ----------------------------------------------------------------
 if hermes_installed; then
-    ok "Hermes" "$("$HERMES_BIN" --version 2>/dev/null | head -n1)"
+    ok "Hermes" "$(hermes_run --version 2>/dev/null | head -n1)"
 else
     bad "Hermes" "нет $HERMES_BIN"
 fi

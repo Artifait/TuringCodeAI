@@ -6,6 +6,15 @@ set -Eeuo pipefail
 
 DEPLOY_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# Файл параметров читаем ДО вычисления путей: в нём задаётся HERMES_USER.
+: "${DEPLOY_ENV_FILE:=${HERMES_DEPLOY_ENV:-/etc/hermes-deploy/hermes.env}}"
+if [[ -f "$DEPLOY_ENV_FILE" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$DEPLOY_ENV_FILE"
+    set +a
+fi
+
 # --- Настройки по умолчанию -------------------------------------------------
 : "${DRY_RUN:=0}"                 # 1 = показать команды, ничего не менять
 : "${FORCE:=0}"                   # 1 = переустановить/перезаписать даже готовое

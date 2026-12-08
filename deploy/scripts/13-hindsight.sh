@@ -64,8 +64,11 @@ fi
 
 # --- Диск -------------------------------------------------------------------
 DISK_FREE_GB="$(df -BG --output=avail / | tail -n1 | tr -dc '0-9')"
-if (( DISK_FREE_GB < 6 )); then
-    warn "свободно ${DISK_FREE_GB} ГБ на / — для образа и Postgres нужно ≥ 6 ГБ, шаг пропущен"
+# Образ занимает 6.8 ГБ (full) или 1.4 ГБ (slim) плюс место под Postgres.
+if [[ "$HINDSIGHT_VARIANT" == "full" ]]; then NEED_DISK_GB=9; else NEED_DISK_GB=4; fi
+if (( DISK_FREE_GB < NEED_DISK_GB )); then
+    warn "свободно ${DISK_FREE_GB} ГБ на / — для Hindsight ${HINDSIGHT_VARIANT} нужно ≥ ${NEED_DISK_GB} ГБ, шаг пропущен"
+    warn "освободи место или используй HINDSIGHT_VARIANT=slim"
     exit 0
 fi
 
@@ -131,18 +134,20 @@ fi
 info "скачиваю и запускаю контейнер (образ ${IMAGE##*:})"
 docker compose -f "$HINDSIGHT_DIR/compose.yaml" up -d 2>&1 | tee -a "$LOG_FILE"
 
-info "жду готовности API (до 3 минут)"
+# Первый старт скачивает модели эмбеддингов и реранкера — это до 10 минут.
+info "жду готовности API (до 10 минут, первый старт качает модели)"
 READY=0
-for _ in $(seq 1 36); do
+for i in $(seq 1 120); do
     if curl -fsS --max-time 3 "http://127.0.0.1:${HINDSIGHT_PORT}/health" >/dev/null 2>&1 \
        || curl -fsS --max-time 3 "http://127.0.0.1:${HINDSIGHT_PORT}/v1/health" >/dev/null 2>&1; then
         READY=1; break
     fi
+    (( i % 24 == 0 )) && info "всё ещё жду (${i}/120), это нормально на первом старте"
     sleep 5
 done
 
 if (( READY == 0 )); then
-    warn "API не ответил за 3 минуты. Последние строки лога:"
+    warn "API не ответил за 10 минут. Последние строки лога:"
     docker compose -f "$HINDSIGHT_DIR/compose.yaml" logs --tail 30 2>&1 | tee -a "$LOG_FILE"
     warn "проверь память: free -m; docker stats --no-stream"
     exit 1
@@ -152,19 +157,30 @@ info "Hindsight отвечает на http://127.0.0.1:${HINDSIGHT_PORT}"
 
 # --- Подключение к Hermes ---------------------------------------------------
 if hermes_installed; then
-    if hermes_run plugins install hindsight >>"$LOG_FILE" 2>&1; then
-        info "плагин hindsight установлен"
+    # --yes-deps обязателен: без него неинтерактивная установка оставит
+    # плагин без Python-зависимостей (hindsight-client, hindsight-embed).
+    if hermes_run plugins list 2>/dev/null | grep -qi 'hindsight'; then
+        info "плагин hindsight уже установлен"
+    elif hermes_run plugins install hindsight --yes-deps --enable >>"$LOG_FILE" 2>&1; then
+        info "плагин hindsight установлен с зависимостями"
+    elif hermes_run plugins install hindsight --yes-deps --enable --force >>"$LOG_FILE" 2>&1; then
+        info "плагин hindsight переустановлен"
     else
-        warn "плагин hindsight не установился автоматически — выполни: hermes plugins install hindsight"
+        warn "плагин hindsight не установился — выполни: hermes plugins install hindsight --yes-deps"
     fi
     cfg_set memory.provider hindsight
     env_ensure HINDSIGHT_API_URL "http://127.0.0.1:${HINDSIGHT_PORT}"
-    if [[ -n "${HINDSIGHT_API_KEY:-}" ]]; then
-        env_ensure HINDSIGHT_API_KEY "$HINDSIGHT_API_KEY"
-    fi
+    # Плагин требует HINDSIGHT_API_KEY даже для локального сервера.
+    env_ensure HINDSIGHT_API_KEY "${HINDSIGHT_API_KEY:-local}"
     gateway_ensure || true
+
     info "статус памяти:"
     hermes_run memory status 2>&1 | sed -n '1,15p' | tee -a "$LOG_FILE" || true
+    if hermes_run memory status 2>&1 | grep -q 'available ✓'; then
+        info "Hindsight подключён к Hermes"
+    else
+        warn "провайдер не активен — проверь: hermes memory status"
+    fi
 fi
 
 info "Hindsight установлен: ${HINDSIGHT_DIR}, только localhost:${HINDSIGHT_PORT}"

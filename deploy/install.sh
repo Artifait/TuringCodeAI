@@ -30,6 +30,7 @@ usage() {
   git               git-репозиторий и ежедневный бэкап
   memory            каркас файловой памяти на .md-файлах
   verify            проверка всего установленного
+  smoke             дымовые тесты: модель, инструменты, память, OCR, бэкап
   all               base,swap,hermes,model,messengers,hindsight,ocr,email,calendar,git,memory,verify
 
 Голос (voice) в all НЕ входит: на 3.8 ГБ RAM локальный whisper несовместим
@@ -84,6 +85,7 @@ declare -A SCRIPT=(
     [memory]=11-memory.sh
     [verify]=12-verify.sh
     [hindsight]=13-hindsight.sh
+    [smoke]=14-smoke.sh
 )
 
 export DRY_RUN FORCE DEPLOY_ENV_FILE ROOT

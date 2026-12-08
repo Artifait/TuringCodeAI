@@ -1,12 +1,41 @@
 #!/usr/bin/env bash
-# Шаг 2: swap-файл 4 ГБ. Идемпотентен.
+# Шаг 2: swap — по желанию. SWAP_ENABLED=1 включает, SWAP_ACTION=off выключает.
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../lib/common.sh
 source "$ROOT/lib/common.sh"
 
 require_root
-step_begin "swap ${SWAP_SIZE}"
+step_begin "swap"
+
+: "${SWAP_ENABLED:=1}"      # 0 = шаг пропускается целиком
+: "${SWAP_ACTION:=ensure}"  # ensure | off
+
+# --- Выключение и удаление --------------------------------------------------
+if [[ "$SWAP_ACTION" == "off" ]]; then
+    if swapon --show=NAME --noheadings 2>/dev/null | tr -d ' ' | grep -qx "$SWAP_FILE"; then
+        info "выключаю $SWAP_FILE"
+        run swapoff "$SWAP_FILE"
+    fi
+    if grep -qsE "^[[:space:]]*${SWAP_FILE}[[:space:]]" /etc/fstab; then
+        info "убираю $SWAP_FILE из /etc/fstab"
+        run sed -i "\|^[[:space:]]*${SWAP_FILE}[[:space:]]|d" /etc/fstab
+    fi
+    if [[ -f "$SWAP_FILE" ]]; then
+        info "удаляю $SWAP_FILE"
+        run rm -f "$SWAP_FILE"
+    fi
+    info "swap выключен"
+    exit 0
+fi
+
+if [[ "$SWAP_ENABLED" != "1" ]]; then
+    info "swap отключён в конфиге (SWAP_ENABLED=0) — шаг пропущен"
+    if swapon --show=NAME --noheadings 2>/dev/null | tr -d ' ' | grep -qx "$SWAP_FILE"; then
+        warn "сейчас $SWAP_FILE всё ещё активен; убрать: SWAP_ACTION=off sudo ./install.sh swap"
+    fi
+    exit 0
+fi
 
 # 1. Уже включён?
 if swapon --show=NAME --noheadings 2>/dev/null | tr -d ' ' | grep -qx "$SWAP_FILE"; then
@@ -28,7 +57,7 @@ if [[ ! -f "$SWAP_FILE" ]]; then
     info "создаю $SWAP_FILE размером $SWAP_SIZE"
     if ! run fallocate -l "$SWAP_SIZE" "$SWAP_FILE" 2>/dev/null; then
         warn "fallocate не сработал, использую dd"
-        # 4G → 4096 блоков по 1 МиБ
+        # 2G → 2048 блоков по 1 МиБ
         blocks=$(( ${SWAP_SIZE%G} * 1024 ))
         run dd if=/dev/zero of="$SWAP_FILE" bs=1M count="$blocks" status=progress
     fi
@@ -46,7 +75,7 @@ else
     info "запись в /etc/fstab уже есть"
 fi
 
-# 5. swappiness: на сервере с 4 ГБ RAM агрессивный swap не нужен.
+# 5. swappiness: swap — страховка от OOM, а не рабочий объём памяти.
 SYSCTL_FILE=/etc/sysctl.d/99-hermes-swap.conf
 if [[ ! -f "$SYSCTL_FILE" ]]; then
     info "настраиваю vm.swappiness=10"

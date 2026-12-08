@@ -36,7 +36,7 @@ sudo ./install.sh hindsight --dry-run
 | Шаг | Что делает |
 |-----|------------|
 | `base` | пакеты, локаль ru_RU.UTF-8, часовой пояс, каталоги |
-| `swap` | swap-файл 4 ГБ + fstab + `vm.swappiness=10` |
+| `swap` | swap-файл (2 ГБ по умолчанию), можно отключить через `SWAP_ENABLED=0` |
 | `hermes` | установка Hermes для `HERMES_USER`, PATH, linger |
 | `model` | OpenAI-совместимый провайдер и модель, проверка живым запросом |
 | `messengers` | Telegram (проверка `getMe`) |
@@ -67,8 +67,10 @@ endpoint), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USERS`.
 - **base** — `apt`-пакеты (git, jq, ripgrep, python3-venv, build-essential,
   fail2ban), генерация локали, timezone, каталоги `~/artifacts`,
   `/etc/hermes-deploy`.
-- **swap** — `fallocate`, `mkswap`, `swapon`, запись в `/etc/fstab`,
-  sysctl-файл. Повторный запуск видит активный swap и выходит.
+- **swap** — необязательный шаг: `fallocate`, `mkswap`, `swapon`, запись в
+  `/etc/fstab`, `vm.swappiness=10`. `SWAP_ENABLED=0` пропускает шаг,
+  `SWAP_ACTION=off` выключает и удаляет уже созданный файл. Нужен как
+  страховка от OOM на машинах с 4 ГБ RAM; при 8 ГБ и выше можно не включать.
 - **hermes** — официальный установщик (GitHub, с фолбэком на сайт проекта)
   от имени `HERMES_USER`, `loginctl enable-linger`, инициализация
   `~/.hermes/config.yaml`.

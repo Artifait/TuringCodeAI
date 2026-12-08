@@ -150,8 +150,13 @@ else
 fi
 
 # --- Инфраструктура ---------------------------------------------------------
-swapon --show=NAME --noheadings 2>/dev/null | grep -qx '/swapfile' \
-    && ok "Swap" "активен" || bad "Swap" "не активен"
+if swapon --show=NAME --noheadings 2>/dev/null | grep -qx '/swapfile'; then
+    ok "Swap" "активен"
+elif [[ "${SWAP_ENABLED:-1}" != "1" ]]; then
+    skip "Swap" "отключён в конфиге"
+else
+    bad "Swap" "не активен"
+fi
 
 DISK_PCT="$(df --output=pcent / | tail -n1 | tr -dc '0-9')"
 if (( DISK_PCT >= 90 )); then

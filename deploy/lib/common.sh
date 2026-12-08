@@ -23,7 +23,7 @@ fi
 : "${ROUTERAI_BASE_URL:=https://routerai.ru/api/v1}"
 : "${STT_MODEL:=small}"           # tiny|base|small|medium|large-v3
 : "${TTS_VOICE:=ru-RU-SvetlanaNeural}"
-: "${SWAP_SIZE:=4G}"
+: "${SWAP_SIZE:=2G}"
 : "${SWAP_FILE:=/swapfile}"
 : "${BACKUP_REPO:=/srv/git/hermes-backup.git}"
 : "${BACKUP_WORKTREE:=}"          # по умолчанию ~/hermes-backup

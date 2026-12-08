@@ -20,7 +20,13 @@ ok "CPU/RAM" "$(nproc) vCPU / $(free -h | awk '/^Mem:/{print $2}') RAM"
 ok "Диск /" "$(df -h / | awk 'NR==2{print $3" из "$2" ("$5")"}')"
 
 SWAP_LINE="$(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr -s ' ' | paste -sd', ' -)"
-if [[ -n "$SWAP_LINE" ]]; then ok "Swap" "$SWAP_LINE"; else bad "Swap" "не активен"; fi
+if [[ -n "$SWAP_LINE" ]]; then
+    ok "Swap" "$SWAP_LINE"
+elif [[ "${SWAP_ENABLED:-1}" != "1" ]]; then
+    skip "Swap" "отключён в конфиге"
+else
+    bad "Swap" "не активен"
+fi
 
 # --- Hermes ----------------------------------------------------------------
 if hermes_installed; then

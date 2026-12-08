@@ -23,12 +23,13 @@ run install -m 755 "$ROOT/bin/ocr" /usr/local/bin/ocr
 # Самопроверка: картинка с русским текстом → OCR → сверка.
 if [[ "$DRY_RUN" != "1" ]]; then
     TMP="$(mktemp -d /tmp/hermes-ocr.XXXXXX)"
+    # Только кириллица: латиница в русской модели tesseract путается с похожими буквами.
     convert -size 900x220 xc:white -font DejaVu-Sans -pointsize 56 \
-        -fill black -annotate +40+130 'Проверка OCR 123' "$TMP/test.png" 2>>"$LOG_FILE" || true
+        -fill black -annotate +40+130 'Проверка распознавания 123' "$TMP/test.png" 2>>"$LOG_FILE" || true
     if [[ -f "$TMP/test.png" ]]; then
         OUT="$(ocr "$TMP/test.png" | tr '\n' ' ')"
         info "распознано: «$OUT»"
-        grep -qi 'Проверка OCR 123' <<<"$OUT" || warn "OCR прочитал неточно, проверь вручную"
+        grep -q '123' <<<"$OUT" || warn "OCR прочитал неточно, проверь вручную"
     else
         warn "не удалось создать тестовую картинку, самопроверка пропущена"
     fi

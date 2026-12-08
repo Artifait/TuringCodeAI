@@ -66,8 +66,8 @@ run install -m 644 -o "$HERMES_USER" -g "$HERMES_USER" /tmp/hermes-backup.servic
 run install -m 644 -o "$HERMES_USER" -g "$HERMES_USER" /tmp/hermes-backup.timer "$UNIT_DIR/"
 run rm -f /tmp/hermes-backup.service /tmp/hermes-backup.timer
 
-run sudo -u "$HERMES_USER" -H systemctl --user daemon-reload
-run sudo -u "$HERMES_USER" -H systemctl --user enable --now hermes-backup.timer
+run user_systemctl "$HERMES_USER" daemon-reload
+run user_systemctl "$HERMES_USER" enable --now hermes-backup.timer
 
 # 4. Первый бэкап и проверка.
 if [[ "$DRY_RUN" != "1" ]]; then
@@ -78,7 +78,7 @@ if [[ "$DRY_RUN" != "1" ]]; then
 
     COMMITS="$(sudo -u "$HERMES_USER" -H git -C "$BACKUP_WORKTREE" rev-list --count HEAD 2>/dev/null || echo 0)"
     info "коммитов в истории: $COMMITS"
-    run sudo -u "$HERMES_USER" -H systemctl --user list-timers --no-pager 2>/dev/null | grep -E 'hermes-backup|vdirsyncer' | tee -a "$LOG_FILE" || true
+    run user_systemctl "$HERMES_USER" list-timers --no-pager 2>/dev/null | grep -E 'hermes-backup|vdirsyncer' | tee -a "$LOG_FILE" || true
 fi
 
 info "бэкап настроен: $BACKUP_REPO (рабочая копия $BACKUP_WORKTREE, ежедневно 03:30)"

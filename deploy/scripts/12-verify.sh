@@ -87,7 +87,7 @@ if [[ -d "$BACKUP_REPO" ]]; then
 else
     bad "Git-бэкап" "нет $BACKUP_REPO"
 fi
-TIMER="$(sudo -u "$HERMES_USER" -H systemctl --user is-enabled hermes-backup.timer 2>/dev/null || true)"
+TIMER="$(user_systemctl "$HERMES_USER" is-enabled hermes-backup.timer 2>/dev/null || true)"
 [[ "$TIMER" == "enabled" ]] && ok "Таймер бэкапа" "enabled" || skip "Таймер бэкапа" "${TIMER:-нет}"
 
 # --- Память ----------------------------------------------------------------

@@ -123,8 +123,8 @@ EOF
     run install -m 644 -o "$HERMES_USER" -g "$HERMES_USER" /tmp/vdirsyncer-sync.service "$UNIT_DIR/"
     run install -m 644 -o "$HERMES_USER" -g "$HERMES_USER" /tmp/vdirsyncer-sync.timer "$UNIT_DIR/"
     run rm -f /tmp/vdirsyncer-sync.service /tmp/vdirsyncer-sync.timer
-    run sudo -u "$HERMES_USER" -H systemctl --user daemon-reload
-    run sudo -u "$HERMES_USER" -H systemctl --user enable --now vdirsyncer-sync.timer
+    run user_systemctl "$HERMES_USER" daemon-reload
+    run user_systemctl "$HERMES_USER" enable --now vdirsyncer-sync.timer
 fi
 
 soul_block "<!-- hermes-deploy:calendar:begin -->" "<!-- hermes-deploy:calendar:end -->" "$HERMES_HOME/SOUL.md" "$(cat <<'EOF'

@@ -99,6 +99,18 @@ run_as_user() {
         "$@"
 }
 
+# systemctl --user из-под root требует XDG_RUNTIME_DIR, иначе «Failed to connect to bus».
+user_systemctl() {
+    local user="${1:-$HERMES_USER}"; shift
+    local uid; uid="$(id -u "$user")"
+    if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
+        sudo -u "$user" -H env XDG_RUNTIME_DIR="/run/user/$uid" \
+            systemctl --user "$@"
+    else
+        XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user "$@"
+    fi
+}
+
 run_as_user_shell() {
     local user="$1"; shift
     local home; home="$(getent passwd "$user" | cut -d: -f6)"

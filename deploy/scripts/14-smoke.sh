@@ -124,6 +124,26 @@ if hermes_installed; then
     else
         skip "Telegram" "токен не задан"
     fi
+
+    VK_TOKEN="$(env_get VK_GROUP_TOKEN || true)"
+    if [[ -n "${VK_TOKEN:-}" ]]; then
+        # VK отдаёт HTTP 200 даже на неверный токен — ошибка в JSON-теле, поэтому
+        # проверяем тело ответа, а не код (в отличие от Telegram getMe).
+        RESP="$(curl -fsS --max-time 10 \
+            "https://api.vk.com/method/groups.getById?access_token=${VK_TOKEN}&v=5.199" 2>/dev/null || true)"
+        if grep -q '"response"' <<<"$RESP" && ! grep -q '"error"' <<<"$RESP"; then
+            ok "VK" "токен валиден"
+        else
+            bad "VK" "токен не принят"
+        fi
+        # Плагина VK нет в базовой поставке — проверяем, что шаг extra-messenger
+        # доставил его файлы в дерево Hermes.
+        [[ -f "$HERMES_HOME/hermes-agent/plugins/platforms/vk/adapter.py" ]] \
+            && ok "VK-плагин" "установлен" \
+            || bad "VK-плагин" "нет adapter.py (запусти шаг extra-messenger)"
+    else
+        skip "VK" "токен не задан"
+    fi
 fi
 
 # --- Почта и календарь ------------------------------------------------------

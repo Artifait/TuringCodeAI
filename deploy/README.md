@@ -40,7 +40,7 @@ sudo ./install.sh hindsight --dry-run
 | `hermes` | установка Hermes для `HERMES_USER`, PATH, linger |
 | `model` | OpenAI-совместимый провайдер и модель, проверка живым запросом |
 | `messengers` | Telegram (проверка `getMe`) |
-| `extra-messenger` | **заглушка**: запасной мессенджер, шаг дописывает другой участник |
+| `extra-messenger` | VK (VKontakte): токен, плагин, allowlist, включение платформы |
 | `hindsight` | Hindsight в docker на localhost, с проверкой памяти |
 | `voice` | STT локальный faster-whisper (ru) + TTS Edge, по умолчанию выключен |
 | `ocr` | tesseract + rus, poppler, утилита `ocr`, правила агенту |
@@ -51,12 +51,15 @@ sudo ./install.sh hindsight --dry-run
 | `verify` | таблица фактического состояния |
 | `smoke` | дымовые тесты: модель, вызов инструментов, память, OCR, бэкап, gateway |
 
-`all` запускает всё, кроме `voice` и `extra-messenger`.
+`all` запускает всё, кроме `voice` и `extra-messenger` (VK включается отдельно).
 
 ## Что нужно заполнить
 
 Минимум для базовой работы: `ROUTERAI_API_KEY` (или свой OpenAI-совместимый
 endpoint), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USERS`.
+
+Для VK (шаг `extra-messenger`): `VK_GROUP_TOKEN`, `VK_ALLOWED_USERS` и
+`VK_ENABLED=1`.
 
 Для почты: `EMAIL_*` (отдельный ящик + пароль приложения). Для календаря:
 `CALDAV_*`. Без них шаги `email`/`calendar`/`messengers` аккуратно
@@ -105,12 +108,19 @@ endpoint), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USERS`.
   и реранкера. Затем `hermes plugins install hindsight --yes-deps`,
   `memory.provider=hindsight`, `HINDSIGHT_API_URL` в `.env`.
 
-## Запасной мессенджер
+## Запасной мессенджер (VK)
 
-Шаг `extra-messenger` — сознательная заглушка: сервис ещё не выбран. В
-`scripts/05b-extra-messenger.sh` описан контракт (проверка токена, переменные,
-включение платформы, перезапуск gateway), реализацию дописывает другой
-участник. По умолчанию шаг ничего не меняет.
+Шаг `extra-messenger` подключает сообщество ВКонтакте вторым каналом (после
+Telegram). Адаптера VK нет в базовой поставке Hermes, поэтому файлы плагина
+лежат в `deploy/plugins/vk-platform/`, и шаг сам доставляет их в дерево Hermes
+(`plugins/platforms/vk/`), пишет `VK_GROUP_TOKEN`/`VK_ALLOWED_USERS` в `.env`,
+включает платформу и перезапускает gateway. Включение — `VK_ENABLED=1` в
+`hermes.env` плюс `sudo ./install.sh extra-messenger`. По умолчанию
+(`VK_ENABLED=0`) шаг ничего не меняет.
+
+Токен сообщества берётся в VK: группа → Управление → Работа с API → создать
+ключ, scope «Сообщения сообщества». Платформа шлёт только обычный текст
+(разметка срезается), бот отвечает в личке сообщества.
 
 ## Память и голос
 

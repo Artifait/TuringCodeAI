@@ -51,7 +51,7 @@ if grep -qiE 'running|active|up' <<<"$GW"; then ok "Gateway" "$GW"; else skip "G
 # --- Секреты в .env (только наличие имён) ----------------------------------
 ENVFILE="$HERMES_HOME/.env"
 has_key() { [[ -f "$ENVFILE" ]] && grep -qE "^$1=" "$ENVFILE"; }
-for pair in "TELEGRAM_BOT_TOKEN:Telegram" "EMAIL_ADDRESS:Почта" "ROUTERAI_API_KEY:RouterAI"; do
+for pair in "TELEGRAM_BOT_TOKEN:Telegram" "VK_GROUP_TOKEN:VK" "EMAIL_ADDRESS:Почта" "ROUTERAI_API_KEY:RouterAI"; do
     key="${pair%%:*}"; name="${pair##*:}"
     if has_key "$key"; then ok "$name" "настроен"; else skip "$name" "не настроен"; fi
 done

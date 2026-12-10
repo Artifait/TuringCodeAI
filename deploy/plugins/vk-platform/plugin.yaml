@@ -1,0 +1,32 @@
+name: vk-platform
+label: VK (VKontakte)
+kind: platform
+version: 1.0.0
+description: >
+  VKontakte gateway adapter for Hermes Agent. Connects to a VK community via
+  the Long Poll API and relays DMs between users and the Hermes agent.
+  Plain text only: markdown is stripped on the way out.
+author: NousResearch
+requires_env:
+  - name: VK_GROUP_TOKEN
+    description: "VK community access token with 'messages' scope"
+    prompt: "VK community token"
+    url: "https://vk.com"
+    password: true
+optional_env:
+  - name: VK_ALLOWED_USERS
+    description: "Comma-separated VK user IDs allowed to talk to the bot"
+    prompt: "Allowed users (comma-separated)"
+    password: false
+  - name: VK_ALLOW_ALL_USERS
+    description: "Allow any VK user to trigger the bot (dev only)"
+    prompt: "Allow all users? (true/false)"
+    password: false
+  - name: VK_HOME_CHANNEL
+    description: "Default peer ID for cron / notification delivery"
+    prompt: "Home peer ID"
+    password: false
+  - name: VK_GROUP_ID
+    description: "Numeric VK community ID (auto-detected from the token if unset)"
+    prompt: "Community ID (optional)"
+    password: false

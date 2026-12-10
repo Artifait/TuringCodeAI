@@ -27,7 +27,7 @@ sudo ./install.sh all
 ## Что настраивается
 
 - Hermes Agent с моделью через OpenAI-совместимый API;
-- Telegram; запасной мессенджер — заготовка (`deploy/scripts/05b-extra-messenger.sh`);
+- Telegram; запасной мессенджер — VK (`deploy/scripts/05b-extra-messenger.sh`);
 - распознавание документов и сканов (OCR, русский + английский);
 - почта через IMAP/SMTP и календарь через CalDAV;
 - память (Hindsight в docker или файловая) с проверкой ресурсов;

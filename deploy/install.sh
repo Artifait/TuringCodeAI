@@ -21,7 +21,7 @@ usage() {
   hermes            установка Hermes Agent для $HERMES_USER
   model             провайдер модели (OpenAI-совместимый) + проверка запросом
   messengers        Telegram
-  extra-messenger   запасной мессенджер — ЗАГЛУШКА, дописывает другой участник
+  extra-messenger   запасной мессенджер — VK (VKontakte)
   hindsight         Hindsight в docker, с проверкой памяти
   voice             STT локально + TTS Edge (по умолчанию ВЫКЛ)
   ocr               OCR картинок и PDF, tesseract + русский

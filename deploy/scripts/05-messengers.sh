@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Шаг 5: мессенджеры — Telegram. Запасной вынесен в заглушку 05b-extra-messenger.sh.
+# Шаг 5: мессенджеры — Telegram. Запасной (VK) вынесен в 05b-extra-messenger.sh.
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../lib/common.sh
@@ -33,10 +33,10 @@ else
     warn "TELEGRAM_BOT_TOKEN не задан — Telegram пропущен"
 fi
 
-# --- Запасной мессенджер ---------------------------------------------------
-# Вынесен в отдельную заглушку scripts/05b-extra-messenger.sh: сервис ещё не
-# выбран, интеграцию дописывает другой участник. В `all` шаг не входит.
-info "запасной мессенджер не настраивается здесь — см. шаг extra-messenger"
+# --- Запасной мессенджер (VK) ----------------------------------------------
+# Реализован в scripts/05b-extra-messenger.sh. В `all` шаг не входит —
+# включается отдельно через VK_ENABLED=1.
+info "запасной мессенджер (VK) настраивается шагом extra-messenger"
 
 if ((configured == 0)); then
     warn "ни один мессенджер не настроен, gateway не трогаю"

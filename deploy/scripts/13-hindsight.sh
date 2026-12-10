@@ -172,6 +172,12 @@ if hermes_installed; then
     env_ensure HINDSIGHT_API_URL "http://127.0.0.1:${HINDSIGHT_PORT}"
     # Плагин требует HINDSIGHT_API_KEY даже для локального сервера.
     env_ensure HINDSIGHT_API_KEY "${HINDSIGHT_API_KEY:-local}"
+    # По умолчанию Hindsight шлёт в чат статус-строки «💭 recalled N memories»
+    # и асинхронно впрыскивает воспоминания посреди хода — бот отвечает дважды.
+    # Для бота, которым пользуются другие люди, это выключаем.
+    env_ensure HINDSIGHT_RECALL_SYNC "true"
+    env_ensure HINDSIGHT_RECALL_INDICATOR "false"
+    env_ensure HINDSIGHT_RETAIN_INDICATOR "false"
     gateway_ensure || true
 
     info "статус памяти:"

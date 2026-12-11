@@ -118,9 +118,22 @@ if hermes_installed; then
 
     TOKEN="$(env_get TELEGRAM_BOT_TOKEN || true)"
     if [[ -n "${TOKEN:-}" ]]; then
-        CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
-            "https://api.telegram.org/bot${TOKEN}/getMe" || true)"
-        [[ "$CODE" == "200" ]] && ok "Telegram" "токен валиден" || bad "Telegram" "HTTP $CODE"
+        tg_ip="$(telegram_api_ip || true)"
+        RESP="$(telegram_getme "$TOKEN" "$tg_ip")"
+        if grep -q '"ok":true' <<<"$RESP"; then
+            ok "Telegram (API)" "токен валиден${tg_ip:+ через $tg_ip}"
+        elif [[ -n "$tg_ip" ]]; then
+            bad "Telegram (API)" "нет ответа через $tg_ip"
+        else
+            bad "Telegram (API)" "443 до всех адресов Bot API закрыт"
+        fi
+        GW_PID="$(pgrep -u "$HERMES_USER" -f 'gateway (run|restart)' 2>/dev/null | head -n1 || true)"
+        [[ -n "$GW_PID" ]] && GW_SINCE="$(stat -c %Y "/proc/$GW_PID" 2>/dev/null || echo "")"
+        case "$(platform_state telegram)" in
+            ok)     ok "Telegram (gateway)" "адаптер подключён" ;;
+            failed) bad "Telegram (gateway)" "адаптер в ошибке — см. $HERMES_HOME/logs/gateway.log" ;;
+            *)      skip "Telegram (gateway)" "вердикта в логе нет" ;;
+        esac
     else
         skip "Telegram" "токен не задан"
     fi

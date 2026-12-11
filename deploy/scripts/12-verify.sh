@@ -46,7 +46,16 @@ fi
 GW="$(sudo -u "$HERMES_USER" -H env HOME="$HERMES_USER_HOME" HERMES_HOME="$HERMES_HOME" \
       PATH="$HERMES_USER_HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" \
       "$HERMES_BIN" gateway status 2>/dev/null | head -n3 | tr '\n' ' ' || true)"
-if grep -qiE 'running|active|up' <<<"$GW"; then ok "Gateway" "$GW"; else skip "Gateway" "${GW:-не запущен}"; fi
+GW_SVC="$(gateway_service_state)"
+if [[ "$GW_SVC" == "active" ]]; then
+    ok "Gateway" "сервис hermes-gateway.service активен"
+elif grep -qi 'running manually' <<<"$GW"; then
+    bad "Gateway" "запущен вручную: не поднимется после перезагрузки, лечится install.sh repair"
+elif grep -qiE 'running|active|up' <<<"$GW"; then
+    ok "Gateway" "$GW"
+else
+    skip "Gateway" "${GW:-не запущен}"
+fi
 
 # --- Секреты в .env (только наличие имён) ----------------------------------
 ENVFILE="$HERMES_HOME/.env"
@@ -56,6 +65,28 @@ for pair in "TELEGRAM_BOT_TOKEN:Telegram" "VK_GROUP_TOKEN:VK" "EMAIL_ADDRESS:П�
     if has_key "$key"; then ok "$name" "настроен"; else skip "$name" "не настроен"; fi
 done
 if [[ -f "$HERMES_USER_HOME/.config/vdirsyncer/config" ]]; then ok "Календарь" "vdirsyncer настроен"; else skip "Календарь" "не настроен"; fi
+
+# --- Живое состояние платформ: наличие ключа ещё не значит «работает» ------
+# Смотрим только строки текущего процесса gateway, иначе легко увидеть старый «✓».
+GW_PID="$(pgrep -u "$HERMES_USER" -f 'gateway (run|restart)' 2>/dev/null | head -n1 || true)"
+[[ -n "$GW_PID" ]] && GW_SINCE="$(stat -c %Y "/proc/$GW_PID" 2>/dev/null || echo "")"
+for pair in "TELEGRAM_BOT_TOKEN:telegram" "EMAIL_ADDRESS:email"; do
+    key="${pair%%:*}"; plat="${pair##*:}"
+    has_key "$key" || continue
+    if [[ "$(hermes_run config get "platforms.${plat}.enabled" 2>/dev/null | tail -n1)" == "false" ]]; then
+        skip "${plat^}" "выключена в конфиге"
+        continue
+    fi
+    case "$(platform_state "$plat")" in
+        ok)     ok "${plat^}" "подключён (по логу gateway)" ;;
+        failed) bad "${plat^}" "ошибка подключения — см. $HERMES_HOME/logs/gateway.log" ;;
+        *)      skip "${plat^}" "вердикта в логе нет — gateway мог не перезапускаться" ;;
+    esac
+done
+if has_key TELEGRAM_BOT_TOKEN; then
+    tg_ip="$(telegram_api_ip || true)"
+    if [[ -n "$tg_ip" ]]; then ok "Telegram API" "$tg_ip:443 доступен"; else bad "Telegram API" "ни один адрес Bot API не открывается (443)"; fi
+fi
 
 # --- Голос -----------------------------------------------------------------
 if command -v ffmpeg >/dev/null 2>&1; then ok "ffmpeg" "$(ffmpeg -version 2>/dev/null | head -n1 | awk '{print $3}')"; else bad "ffmpeg" "нет"; fi

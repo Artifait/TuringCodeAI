@@ -31,6 +31,7 @@ usage() {
   memory            каркас файловой памяти на .md-файлах
   verify            проверка всего установленного
   smoke             дымовые тесты: модель, инструменты, память, OCR, бэкап
+  repair            идемпотентный ремонт: сеть Telegram, extra, почта, gateway-сервис
   all               base,swap,hermes,model,messengers,hindsight,ocr,email,calendar,git,memory,verify
 
 Голос (voice) в all НЕ входит: на 3.8 ГБ RAM локальный whisper несовместим
@@ -86,6 +87,7 @@ declare -A SCRIPT=(
     [verify]=12-verify.sh
     [hindsight]=13-hindsight.sh
     [smoke]=14-smoke.sh
+    [repair]=15-repair.sh
 )
 
 export DRY_RUN FORCE DEPLOY_ENV_FILE ROOT

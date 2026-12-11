@@ -10,17 +10,32 @@ load_deploy_env
 step_begin "календарь (CalDAV)"
 
 if [[ -z "${CALDAV_URL:-}" ]]; then
-    warn "CALDAV_URL не задан — шаг пропущен."
-    cat >&2 <<'EOF'
+    if [[ -t 0 ]]; then
+        info "CalDAV не настроен — введи данные (пароль не отображается)"
+        read -r -p "Email календаря: " CALDAV_USER
+        [[ -n "${CALDAV_USER:-}" ]] || die "без email дальше нельзя"
+        local_default="https://apidata.googleusercontent.com/caldav/v2/${CALDAV_USER}/events/"
+        read -r -p "URL CalDAV [${local_default}]: " CALDAV_URL
+        [[ -n "${CALDAV_URL:-}" ]] || CALDAV_URL="$local_default"
+        read -r -s -p "Пароль приложения: " CALDAV_PASSWORD
+        echo
+        [[ -n "${CALDAV_PASSWORD:-}" ]] || die "пустой пароль"
+        deploy_env_set CALDAV_URL "$CALDAV_URL"
+        deploy_env_set CALDAV_USER "$CALDAV_USER"
+        deploy_env_set CALDAV_PASSWORD "$CALDAV_PASSWORD"
+        export CALDAV_URL CALDAV_USER CALDAV_PASSWORD
+    else
+        warn "CALDAV_URL не задан — шаг пропущен."
+        cat >&2 <<'EOF'
   Нужны переменные в /etc/hermes-deploy/hermes.env:
-    CALDAV_URL=https://caldav.yandex.ru
-    CALDAV_USER=you@yandex.ru
-    CALDAV_PASSWORD=...        # пароль приложения
-  Для Яндекс.Календаря: включи доступ по CalDAV и создай пароль приложения.
-  Для Google: https://calendar.google.com → Настройки → календарь → секретный адрес iCal
-  (или через CalDAV с паролем приложения).
+    CALDAV_URL=https://apidata.googleusercontent.com/caldav/v2/you@gmail.com/events/
+    CALDAV_USER=you@gmail.com
+    CALDAV_PASSWORD=...        # пароль приложения Google
+  Интерактивно: sudo ./install.sh calendar (спросит email, URL и пароль).
+  Для Яндекс.Календаря: CALDAV_URL=https://caldav.yandex.ru и пароль приложения.
 EOF
-    exit 0
+        exit 0
+    fi
 fi
 
 : "${CALDAV_USER:?CALDAV_USER не задан}"

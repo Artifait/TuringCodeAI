@@ -31,6 +31,9 @@ if [[ -z "$EMAIL_AUTHSERV_ID" && "${EMAIL_REQUIRE_AUTH:-1}" == "1" ]]; then
     die "EMAIL_AUTHSERV_ID не задан. Открой письмо в ящике → «показать оригинал» и скопируй токен до первой ';' в верхнем Authentication-Results (например mx.yandex.ru). Либо EMAIL_REQUIRE_AUTH=0 (менее безопасно)."
 fi
 
+# Хосты копируют руками и ошибаются в домене — проверяем резолв и правим опечатки.
+email_host_sanity "$EMAIL_ADDRESS" EMAIL_IMAP_HOST EMAIL_SMTP_HOST
+
 env_ensure EMAIL_ADDRESS "$EMAIL_ADDRESS"
 env_ensure EMAIL_PASSWORD "$EMAIL_PASSWORD"
 env_ensure EMAIL_IMAP_HOST "$EMAIL_IMAP_HOST"
@@ -64,7 +67,10 @@ smtp.starttls(context=ctx); smtp.login(addr, pw); smtp.quit()
 print("imap+smtp ok")
 PY
     then
-        die "логин в почту не прошёл. Проверь пароль приложения и что IMAP включён (детали в $LOG_FILE)"
+        # Оставлять включённую, но нерабочую платформу нельзя: gateway будет
+        # переподключаться каждую минуту и засорять журнал.
+        cfg_set platforms.email.enabled false
+        die "логин в почту не прошёл — платформа email выключена. Проверь пароль приложения и что IMAP включён (детали в $LOG_FILE)"
     fi
     info "IMAP и SMTP отвечают, логин успешен"
 fi

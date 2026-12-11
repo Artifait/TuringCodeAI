@@ -80,6 +80,26 @@ PY
     fi
 fi
 
+# 2b. Голос: кнопка «поговорить с Hermes» молчит, если STT включён, а провайдера
+#     нет (типовая ошибка «No STT provider available. Install faster-whisper…»).
+if [[ "$(hermes_run config get stt.enabled 2>/dev/null | tail -n1)" == "true" ]]; then
+    VPY="$(hermes_venv_python 2>/dev/null || true)"
+    module_ok() { [[ -n "$VPY" ]] && sudo -u "$HERMES_USER" -H "$VPY" -c "import $1" >/dev/null 2>&1; }
+    need_stt=0; need_tts=0
+    module_ok faster_whisper || need_stt=1
+    tts_voice="$(hermes_run config get tts.edge.voice 2>/dev/null | tail -n1)"
+    [[ -n "$tts_voice" ]] && { module_ok edge_tts || need_tts=1; }
+    if (( need_stt == 1 || need_tts == 1 )); then
+        if [[ "$DRY_RUN" == "1" ]]; then
+            info "DRY-RUN: hermes pm install --extra voice --extra edge-tts"
+        else
+            (( need_stt == 1 )) && platform_extra_install voice faster_whisper
+            (( need_tts == 1 )) && platform_extra_install edge-tts edge_tts
+            add_fix "доустановлены extras голоса (STT/TTS) — кнопка «поговорить» работает"
+        fi
+    fi
+fi
+
 # 3. Gateway: сервис, а не ручной процесс -------------------------------------
 GW_SINCE="$(date +%s)"
 GW="$(hermes_run gateway status 2>&1 || true)"

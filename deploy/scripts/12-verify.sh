@@ -93,8 +93,35 @@ if command -v ffmpeg >/dev/null 2>&1; then ok "ffmpeg" "$(ffmpeg -version 2>/dev
 if hermes_installed; then
     STT="$(hermes_run config get stt.enabled 2>/dev/null | tail -n1)"
     TTSV="$(hermes_run config get tts.edge.voice 2>/dev/null | tail -n1)"
-    [[ "$STT" == "true" ]] && ok "STT" "local/$(hermes_run config get stt.local.model 2>/dev/null | tail -n1), ru" || skip "STT" "выключен"
-    ok "TTS" "edge / ${TTSV:-—}"
+    VPY="$(hermes_venv_python 2>/dev/null || true)"
+    has_module() {
+        [[ -n "$VPY" ]] || return 1
+        sudo -u "$HERMES_USER" -H "$VPY" -c "import $1" >/dev/null 2>&1
+    }
+
+    # Включённый STT без провайдера — это ровно то, что видит пользователь:
+    # «No STT provider available. Install faster-whisper…». Проверяем не
+    # конфиг, а наличие самого провайдера.
+    cloud_stt=""
+    for k in GROQ_API_KEY MISTRAL_API_KEY XAI_API_KEY ELEVENLABS_API_KEY VOICE_TOOLS_OPENAI_KEY OPENAI_API_KEY HERMES_LOCAL_STT_COMMAND; do
+        has_key "$k" && { cloud_stt="$k"; break; }
+    done
+    if [[ "$STT" == "true" ]]; then
+        if has_module faster_whisper; then
+            ok "STT" "local/$(hermes_run config get stt.local.model 2>/dev/null | tail -n1), ru (провайдер на месте)"
+        elif [[ -n "$cloud_stt" ]]; then
+            ok "STT" "облачный провайдер: $cloud_stt"
+        else
+            bad "STT" "включён, но провайдера нет (нет faster-whisper и облачных ключей) — sudo ./install.sh voice"
+        fi
+    else
+        skip "STT" "выключен"
+    fi
+    if [[ -n "$TTSV" ]]; then
+        if has_module edge_tts; then ok "TTS" "edge / $TTSV"; else bad "TTS" "голос $TTSV, но edge-tts не установлен — sudo ./install.sh voice"; fi
+    else
+        skip "TTS" "не настроен"
+    fi
 fi
 
 # --- OCR -------------------------------------------------------------------
